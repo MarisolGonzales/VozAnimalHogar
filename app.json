@@ -19,6 +19,17 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Voz Animal Hogar usa la cámara para tomar tu foto de perfil.",
+          "photosPermission": "Voz Animal Hogar usa tus fotos para elegir tu foto de perfil."
+        }
+      ],
+      "expo-font",
+      "@react-native-community/datetimepicker"
+    ]
   }
 }

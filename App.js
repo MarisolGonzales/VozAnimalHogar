@@ -1,20 +1,211 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import LoginScreen from './src/screens/LoginScreen';
+import RecuperarPasswordScreen from './src/screens/RecuperarPasswordScreen';
+import InicioAdministradorScreen from './src/screens/InicioAdministradorScreen';
+import InicioAdoptanteScreen from './src/screens/InicioAdoptanteScreen';
+import AnimalesScreen from './src/screens/AnimalesScreen';
+import FichaAnimalScreen from './src/screens/FichaAnimalScreen';
+import RegistrarAnimalScreen from './src/screens/RegistrarAnimalScreen';
+import ProgramarSeguimientoScreen from './src/screens/ProgramarSeguimientoScreen';
+import PerfilScreen from './src/screens/PerfilScreen';
+import EditarPerfilScreen from './src/screens/EditarPerfilScreen';
+import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
+import RegistroUsuarioScreen from './src/screens/RegistroUsuarioScreen';
+import { COLORES } from './src/constants/colores';
+import { ROLES } from './src/constants/roles';
+import { SesionContext, useSesion } from './src/context/SesionContext';
+import { borrarSesion, guardarSesion, obtenerSesion } from './src/services/sesionService';
+
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+
+const tema = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, primary: COLORES.primario, background: COLORES.fondo },
+};
+
+const estiloEncabezado = {
+  headerStyle: { backgroundColor: COLORES.fondo },
+  headerTintColor: COLORES.texto,
+  headerTitleStyle: { fontWeight: 'bold' },
+  headerShadowVisible: false,
+};
+
+const ICONOS_PESTANAS = {
+  Inicio: 'home',
+  Animales: 'paw',
+  Perfil: 'person',
+};
+
+// Barra inferior. El adoptante solo tiene Inicio y Perfil.
+function Pestanas() {
+  const { usuario } = useSesion();
+  const esAdministrador = usuario.rol === ROLES.ADMINISTRADOR;
+
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        ...estiloEncabezado,
+        tabBarActiveTintColor: COLORES.primario,
+        tabBarInactiveTintColor: COLORES.textoSuave,
+        tabBarIcon: ({ focused, color, size }) => (
+          <Ionicons
+            name={focused ? ICONOS_PESTANAS[route.name] : `${ICONOS_PESTANAS[route.name]}-outline`}
+            size={size}
+            color={color}
+          />
+        ),
+      })}
+    >
+      <Tab.Screen
+        name="Inicio"
+        component={esAdministrador ? InicioAdministradorScreen : InicioAdoptanteScreen}
+        options={{ headerShown: false }}
+      />
+      {esAdministrador && (
+        <Tab.Screen
+          name="Animales"
+          component={AnimalesScreen}
+          options={{ title: 'Animales adoptados', tabBarLabel: 'Animales' }}
+        />
+      )}
+      <Tab.Screen
+        name="Perfil"
+        component={PerfilScreen}
+        options={{ title: 'Mi perfil', tabBarLabel: 'Perfil' }}
+      />
+    </Tab.Navigator>
+  );
+}
 
 export default function App() {
+  const [sesion, setSesion] = useState(null);
+  const [verificando, setVerificando] = useState(true);
+
+  useEffect(() => {
+    const verificarSesion = async () => {
+      try {
+        const sesionGuardada = await obtenerSesion();
+        setSesion(sesionGuardada);
+      } catch (error) {
+        console.log('Error al recuperar la sesión:', error);
+      } finally {
+        setVerificando(false);
+      }
+    };
+    verificarSesion();
+  }, []);
+
+  const cerrarSesion = async () => {
+    try {
+      await borrarSesion();
+    } catch (error) {
+      console.log('Error al cerrar sesión:', error);
+    }
+    setSesion(null);
+  };
+
+  // Cuando el usuario edita su perfil o su foto, se actualiza también la sesión guardada
+  const actualizarUsuario = async (usuario) => {
+    const nuevaSesion = { ...sesion, usuario };
+    setSesion(nuevaSesion);
+    try {
+      await guardarSesion(nuevaSesion);
+    } catch (error) {
+      console.log('Error al guardar la sesión:', error);
+    }
+  };
+
+  if (verificando) {
+    return (
+      <View style={styles.cargando}>
+        <ActivityIndicator size="large" color={COLORES.primario} />
+      </View>
+    );
+  }
+
+  const valorSesion = {
+    usuario: sesion?.usuario,
+    abrirSesion: setSesion,
+    cerrarSesion,
+    actualizarUsuario,
+  };
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.js to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <SesionContext.Provider value={valorSesion}>
+        <NavigationContainer theme={tema}>
+          {/* Sin sesión solo existen Login y Recuperar; con sesión, el resto de la app */}
+          <Stack.Navigator screenOptions={estiloEncabezado}>
+            {sesion ? (
+              <>
+                <Stack.Screen name="Principal" component={Pestanas} options={{ headerShown: false }} />
+                {sesion.usuario.rol === ROLES.ADMINISTRADOR && (
+                  <>
+                    <Stack.Screen
+                      name="FichaAnimal"
+                      component={FichaAnimalScreen}
+                      options={({ route }) => ({ title: route.params.nombre })}
+                    />
+                    <Stack.Screen
+                      name="ProgramarSeguimiento"
+                      component={ProgramarSeguimientoScreen}
+                      options={{ title: 'Programar seguimiento' }}
+                    />
+                    <Stack.Screen
+                      name="RegistrarAnimal"
+                      component={RegistrarAnimalScreen}
+                      options={{ title: 'Registrar animal' }}
+                    />
+                    <Stack.Screen
+                      name="RegistroUsuario"
+                      component={RegistroUsuarioScreen}
+                      options={{ title: 'Registrar usuario' }}
+                    />
+                  </>
+                )}
+                <Stack.Screen
+                  name="EditarPerfil"
+                  component={EditarPerfilScreen}
+                  options={{ title: 'Editar perfil' }}
+                />
+                <Stack.Screen
+                  name="CambiarPassword"
+                  component={CambiarPasswordScreen}
+                  options={{ title: 'Cambiar contraseña' }}
+                />
+              </>
+            ) : (
+              <>
+                <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="RecuperarPassword"
+                  component={RecuperarPasswordScreen}
+                  options={{ title: 'Recuperar contraseña' }}
+                />
+              </>
+            )}
+          </Stack.Navigator>
+        </NavigationContainer>
+        <StatusBar style="dark" />
+      </SesionContext.Provider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  cargando: {
     flex: 1,
-    backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: COLORES.fondo,
   },
 });
