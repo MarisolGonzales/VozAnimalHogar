@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -17,10 +17,19 @@ import FilaDato from '../components/FilaDato';
 import FotoAnimal from '../components/FotoAnimal';
 import MensajeError from '../components/MensajeError';
 import { COLORES } from '../constants/colores';
-import { ESPECIES, SEXOS } from '../constants/animales';
+import { ESPECIES, ESTADOS_CASO, SEXOS } from '../constants/animales';
 import { ESTADOS_SEGUIMIENTO, TIPOS_SEGUIMIENTO } from '../constants/seguimientos';
-import { obtenerAnimal, subirFotoAnimal } from '../services/animalService';
-import { obtenerSeguimientos } from '../services/seguimientoService';
+import {
+  cambiarEstadoCaso,
+  eliminarAnimal,
+  obtenerAnimal,
+  subirFotoAnimal,
+} from '../services/animalService';
+import {
+  eliminarSeguimiento,
+  marcarSeguimiento,
+  obtenerSeguimientos,
+} from '../services/seguimientoService';
 import { mensajeDeError } from '../api/cliente';
 import { formatearFecha, formatearHora } from '../utils/fechas';
 import { textoEdad } from '../utils/animales';
@@ -33,28 +42,25 @@ export default function FichaAnimalScreen({ route, navigation }) {
   const [error, setError] = useState('');
   const [subiendoFoto, setSubiendoFoto] = useState(false);
 
-  useEffect(() => {
-    const cargarAnimal = async () => {
-      try {
-        setAnimal(await obtenerAnimal(id));
-      } catch (e) {
-        setError(mensajeDeError(e));
-      }
-    };
-    cargarAnimal();
-  }, [id]);
+  const cargar = useCallback(async () => {
+    try {
+      setError('');
+      const [datosAnimal, lista] = await Promise.all([
+        obtenerAnimal(id),
+        obtenerSeguimientos(id),
+      ]);
+      setAnimal(datosAnimal);
+      setSeguimientos(lista);
+      navigation.setOptions({ title: datosAnimal.nombre });
+    } catch (e) {
+      setError(mensajeDeError(e));
+    }
+  }, [id, navigation]);
 
-  // Se recarga al volver de programar un seguimiento
+  // Se recarga al entrar y al volver de editar los datos o de programar un seguimiento
   useEffect(() => {
-    const cargarSeguimientos = async () => {
-      try {
-        setSeguimientos(await obtenerSeguimientos(id));
-      } catch (e) {
-        setError(mensajeDeError(e));
-      }
-    };
-    return navigation.addListener('focus', cargarSeguimientos);
-  }, [navigation, id]);
+    return navigation.addListener('focus', cargar);
+  }, [navigation, cargar]);
 
   const subirFoto = async (foto) => {
     setSubiendoFoto(true);
@@ -65,6 +71,78 @@ export default function FichaAnimalScreen({ route, navigation }) {
     } finally {
       setSubiendoFoto(false);
     }
+  };
+
+  const guardarEstadoCaso = async (estadoCaso) => {
+    try {
+      setAnimal(await cambiarEstadoCaso(id, estadoCaso));
+    } catch (e) {
+      Alert.alert('No se pudo cambiar el estado', mensajeDeError(e));
+    }
+  };
+
+  // Se quita de la lista el estado que ya tiene, así el aviso no pasa de tres botones
+  const elegirEstadoCaso = () => {
+    const opciones = Object.entries(ESTADOS_CASO)
+      .filter(([valor]) => valor !== animal.estadoCaso)
+      .map(([valor, datos]) => ({ text: datos.nombre, onPress: () => guardarEstadoCaso(valor) }));
+
+    Alert.alert(
+      'Estado del caso',
+      `Ahora el caso de ${animal.nombre} está como "${ESTADOS_CASO[animal.estadoCaso].nombre}".`,
+      [...opciones, { text: 'Cancelar', style: 'cancel' }]
+    );
+  };
+
+  const borrarAnimal = async () => {
+    try {
+      await eliminarAnimal(id);
+      navigation.goBack();
+    } catch (e) {
+      Alert.alert('No se pudo eliminar', mensajeDeError(e));
+    }
+  };
+
+  const confirmarEliminar = () => {
+    Alert.alert(
+      'Eliminar animal',
+      `Se eliminarán ${animal.nombre} y sus seguimientos. Esto no se puede deshacer.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Eliminar', style: 'destructive', onPress: borrarAnimal },
+      ]
+    );
+  };
+
+  const marcar = async (seguimiento) => {
+    try {
+      const actualizado = await marcarSeguimiento(id, seguimiento.id, !seguimiento.realizado);
+      setSeguimientos((actuales) =>
+        actuales.map((s) => (s.id === actualizado.id ? actualizado : s))
+      );
+    } catch (e) {
+      Alert.alert('No se pudo actualizar el seguimiento', mensajeDeError(e));
+    }
+  };
+
+  const borrarSeguimiento = async (seguimiento) => {
+    try {
+      await eliminarSeguimiento(id, seguimiento.id);
+      setSeguimientos((actuales) => actuales.filter((s) => s.id !== seguimiento.id));
+    } catch (e) {
+      Alert.alert('No se pudo eliminar el seguimiento', mensajeDeError(e));
+    }
+  };
+
+  const confirmarEliminarSeguimiento = (seguimiento) => {
+    Alert.alert(
+      'Eliminar seguimiento',
+      `Se eliminará el seguimiento del ${formatearFecha(seguimiento.fecha)}.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Eliminar', style: 'destructive', onPress: () => borrarSeguimiento(seguimiento) },
+      ]
+    );
   };
 
   if (error !== '') {
@@ -120,6 +198,19 @@ export default function FichaAnimalScreen({ route, navigation }) {
         />
       </View>
 
+      <View style={styles.botonesFila}>
+        <View style={styles.mitad}>
+          <BotonPrincipal
+            titulo="Editar datos"
+            variante="contorno"
+            onPress={() => navigation.navigate('EditarAnimal', { animal })}
+          />
+        </View>
+        <View style={styles.mitad}>
+          <BotonPrincipal titulo="Estado del caso" variante="contorno" onPress={elegirEstadoCaso} />
+        </View>
+      </View>
+
       {animal.adoptante && (
         <>
           <Text style={styles.tituloSeccion}>Adoptante</Text>
@@ -133,42 +224,89 @@ export default function FichaAnimalScreen({ route, navigation }) {
         </>
       )}
 
-      {animal.estadoCaso === 'activo' && (
-        <>
-          <Text style={styles.tituloSeccion}>Seguimientos</Text>
-          <View style={styles.tarjeta}>
-            {seguimientos.length === 0 ? (
-              <Text style={styles.vacio}>Aún no tiene seguimientos programados.</Text>
-            ) : (
-              seguimientos.map((seguimiento) => (
-                <View key={seguimiento.id} style={styles.seguimiento}>
-                  <Ionicons
-                    name={seguimiento.tipo === 'llamada' ? 'call-outline' : 'home-outline'}
-                    size={20}
-                    color={COLORES.textoSuave}
-                  />
-                  <View style={styles.seguimientoTextos}>
-                    <Text style={styles.seguimientoFecha}>
-                      {formatearFecha(seguimiento.fecha)} · {formatearHora(seguimiento.hora)}
-                    </Text>
-                    <Text style={styles.seguimientoTipo}>{TIPOS_SEGUIMIENTO[seguimiento.tipo]}</Text>
-                  </View>
-                  <EtiquetaEstado estado={seguimiento.estado} estados={ESTADOS_SEGUIMIENTO} />
+      <Text style={styles.tituloSeccion}>Seguimientos</Text>
+      <View style={styles.tarjeta}>
+        {seguimientos.length === 0 ? (
+          <Text style={styles.vacio}>Aún no tiene seguimientos programados.</Text>
+        ) : (
+          seguimientos.map((seguimiento) => (
+            <View key={seguimiento.id} style={styles.seguimiento}>
+              <View style={styles.seguimientoDatos}>
+                <Ionicons
+                  name={seguimiento.tipo === 'llamada' ? 'call-outline' : 'home-outline'}
+                  size={20}
+                  color={COLORES.textoSuave}
+                />
+                <View style={styles.seguimientoTextos}>
+                  <Text style={styles.seguimientoFecha}>
+                    {formatearFecha(seguimiento.fecha)} · {formatearHora(seguimiento.hora)}
+                  </Text>
+                  <Text style={styles.seguimientoTipo}>{TIPOS_SEGUIMIENTO[seguimiento.tipo]}</Text>
                 </View>
-              ))
-            )}
-          </View>
-          <View style={styles.boton}>
-            <BotonPrincipal
-              titulo="Programar seguimiento"
-              onPress={() =>
-                navigation.navigate('ProgramarSeguimiento', { animalId: id, nombre: animal.nombre })
-              }
-            />
-          </View>
-        </>
+                <EtiquetaEstado estado={seguimiento.estado} estados={ESTADOS_SEGUIMIENTO} />
+              </View>
+
+              <View style={styles.acciones}>
+                <Accion
+                  icono={seguimiento.realizado ? 'arrow-undo-outline' : 'checkmark-circle-outline'}
+                  texto={seguimiento.realizado ? 'Pendiente' : 'Realizado'}
+                  color={seguimiento.realizado ? COLORES.textoSuave : COLORES.exito}
+                  onPress={() => marcar(seguimiento)}
+                />
+                {!seguimiento.realizado && (
+                  <Accion
+                    icono="calendar-outline"
+                    texto="Reprogramar"
+                    color={COLORES.primario}
+                    onPress={() =>
+                      navigation.navigate('ProgramarSeguimiento', {
+                        animalId: id,
+                        nombre: animal.nombre,
+                        seguimiento,
+                      })
+                    }
+                  />
+                )}
+                <Accion
+                  icono="trash-outline"
+                  texto="Eliminar"
+                  color={COLORES.error}
+                  onPress={() => confirmarEliminarSeguimiento(seguimiento)}
+                />
+              </View>
+            </View>
+          ))
+        )}
+      </View>
+
+      {animal.estadoCaso === 'activo' && (
+        <View style={styles.boton}>
+          <BotonPrincipal
+            titulo="Programar seguimiento"
+            onPress={() =>
+              navigation.navigate('ProgramarSeguimiento', { animalId: id, nombre: animal.nombre })
+            }
+          />
+        </View>
       )}
+
+      <View style={styles.boton}>
+        <BotonPrincipal titulo="Eliminar animal" variante="peligro" onPress={confirmarEliminar} />
+      </View>
     </ScrollView>
+  );
+}
+
+// Botón pequeño de las acciones de un seguimiento
+function Accion({ icono, texto, color, onPress }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.accion, pressed && { opacity: 0.7 }]}
+      onPress={onPress}
+    >
+      <Ionicons name={icono} size={18} color={color} />
+      <Text style={[styles.textoAccion, { color }]}>{texto}</Text>
+    </Pressable>
   );
 }
 
@@ -177,6 +315,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: COLORES.fondo,
   },
   contenido: {
     padding: 24,
@@ -227,9 +366,11 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   seguimiento: {
+    paddingVertical: 10,
+  },
+  seguimientoDatos: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
   },
   seguimientoTextos: {
     flex: 1,
@@ -242,6 +383,35 @@ const styles = StyleSheet.create({
   seguimientoTipo: {
     fontSize: 13,
     color: COLORES.textoSuave,
+  },
+  acciones: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 8,
+  },
+  accion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORES.borde,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  textoAccion: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  botonesFila: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 16,
+  },
+  mitad: {
+    flex: 1,
   },
   boton: {
     marginTop: 16,

@@ -3,6 +3,7 @@ import express from 'express';
 import authRutas from './rutas/auth.js';
 import usuariosRutas from './rutas/usuarios.js';
 import animalesRutas from './rutas/animales.js';
+import panelRutas from './rutas/panel.js';
 import { PUERTO, CARPETA_FOTOS } from './config.js';
 
 const app = express();
@@ -23,6 +24,7 @@ app.get('/api', (req, res) => {
 app.use('/api/auth', authRutas);
 app.use('/api/usuarios', usuariosRutas);
 app.use('/api/animales', animalesRutas);
+app.use('/api/panel', panelRutas);
 
 app.use((req, res) => {
   res.status(404).json({ mensaje: 'Esta función no está disponible en el servidor.' });

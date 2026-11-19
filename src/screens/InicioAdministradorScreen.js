@@ -27,9 +27,19 @@ export default function InicioAdministradorScreen({ navigation }) {
           onPress={() => navigation.navigate('RegistrarAnimal')}
         />
         <BotonMenu
+          titulo="Usuarios"
+          icono="people"
+          onPress={() => navigation.navigate('Usuarios')}
+        />
+        <BotonMenu
           titulo="Registrar usuario"
           icono="person-add"
           onPress={() => navigation.navigate('RegistroUsuario')}
+        />
+        <BotonMenu
+          titulo="Reportes"
+          icono="stats-chart"
+          onPress={() => navigation.navigate('Panel')}
         />
         <BotonMenu
           titulo="Mi perfil"

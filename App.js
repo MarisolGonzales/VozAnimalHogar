@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -14,14 +14,19 @@ import InicioAdoptanteScreen from './src/screens/InicioAdoptanteScreen';
 import AnimalesScreen from './src/screens/AnimalesScreen';
 import FichaAnimalScreen from './src/screens/FichaAnimalScreen';
 import RegistrarAnimalScreen from './src/screens/RegistrarAnimalScreen';
+import EditarAnimalScreen from './src/screens/EditarAnimalScreen';
 import ProgramarSeguimientoScreen from './src/screens/ProgramarSeguimientoScreen';
 import PerfilScreen from './src/screens/PerfilScreen';
 import EditarPerfilScreen from './src/screens/EditarPerfilScreen';
 import CambiarPasswordScreen from './src/screens/CambiarPasswordScreen';
 import RegistroUsuarioScreen from './src/screens/RegistroUsuarioScreen';
+import UsuariosScreen from './src/screens/UsuariosScreen';
+import PanelScreen from './src/screens/PanelScreen';
 import { COLORES } from './src/constants/colores';
 import { ROLES } from './src/constants/roles';
 import { SesionContext, useSesion } from './src/context/SesionContext';
+import { avisarSiTerminaLaSesion } from './src/api/cliente';
+import { validarSesion } from './src/services/authService';
 import { borrarSesion, guardarSesion, obtenerSesion } from './src/services/sesionService';
 
 const Stack = createNativeStackNavigator();
@@ -86,6 +91,23 @@ function Pestanas() {
   );
 }
 
+// Al abrir la app se comprueba con el servidor que la sesión guardada siga siendo válida.
+// Si el token ya no sirve se borra; si solo falló la conexión se entra con los datos guardados.
+const revisarSesionConElServidor = async (sesionGuardada) => {
+  try {
+    const usuario = await validarSesion();
+    const sesionValidada = { ...sesionGuardada, usuario };
+    await guardarSesion(sesionValidada);
+    return sesionValidada;
+  } catch (error) {
+    if (error.response) {
+      await borrarSesion();
+      return null;
+    }
+    return sesionGuardada;
+  }
+};
+
 export default function App() {
   const [sesion, setSesion] = useState(null);
   const [verificando, setVerificando] = useState(true);
@@ -94,7 +116,9 @@ export default function App() {
     const verificarSesion = async () => {
       try {
         const sesionGuardada = await obtenerSesion();
-        setSesion(sesionGuardada);
+        if (sesionGuardada) {
+          setSesion(await revisarSesionConElServidor(sesionGuardada));
+        }
       } catch (error) {
         console.log('Error al recuperar la sesión:', error);
       } finally {
@@ -104,14 +128,22 @@ export default function App() {
     verificarSesion();
   }, []);
 
-  const cerrarSesion = async () => {
+  const cerrarSesion = useCallback(async () => {
     try {
       await borrarSesion();
     } catch (error) {
       console.log('Error al cerrar sesión:', error);
     }
     setSesion(null);
-  };
+  }, []);
+
+  // Si el servidor rechaza la sesión mientras se usa la app, se cierra sola
+  useEffect(() => {
+    avisarSiTerminaLaSesion((mensaje) => {
+      Alert.alert('Sesión finalizada', mensaje ?? 'Vuelve a iniciar sesión.');
+      cerrarSesion();
+    });
+  }, [cerrarSesion]);
 
   // Cuando el usuario edita su perfil o su foto, se actualiza también la sesión guardada
   const actualizarUsuario = async (usuario) => {
@@ -158,7 +190,11 @@ export default function App() {
                     <Stack.Screen
                       name="ProgramarSeguimiento"
                       component={ProgramarSeguimientoScreen}
-                      options={{ title: 'Programar seguimiento' }}
+                      options={({ route }) => ({
+                        title: route.params.seguimiento
+                          ? 'Reprogramar seguimiento'
+                          : 'Programar seguimiento',
+                      })}
                     />
                     <Stack.Screen
                       name="RegistrarAnimal"
@@ -166,9 +202,24 @@ export default function App() {
                       options={{ title: 'Registrar animal' }}
                     />
                     <Stack.Screen
+                      name="EditarAnimal"
+                      component={EditarAnimalScreen}
+                      options={{ title: 'Editar animal' }}
+                    />
+                    <Stack.Screen
+                      name="Usuarios"
+                      component={UsuariosScreen}
+                      options={{ title: 'Gestión de usuarios' }}
+                    />
+                    <Stack.Screen
                       name="RegistroUsuario"
                       component={RegistroUsuarioScreen}
                       options={{ title: 'Registrar usuario' }}
+                    />
+                    <Stack.Screen
+                      name="Panel"
+                      component={PanelScreen}
+                      options={{ title: 'Reportes' }}
                     />
                   </>
                 )}

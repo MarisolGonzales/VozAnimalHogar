@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { bd } from './db.js';
 
 // Roles del sistema
 export const ROLES = {
@@ -6,45 +6,80 @@ export const ROLES = {
   ADOPTANTE: 'adoptante',
 };
 
-// Usuarios de prueba guardados en memoria
-// Las contraseñas se guardan como hash
-// Al reiniciar el servidor los datos vuelven a este estado inicial
+// En la base de datos "activo" es 0 o 1
+const aUsuario = (fila) => (fila ? { ...fila, activo: fila.activo === 1 } : null);
 
-export const usuarios = [
-  {
-    id: 1,
-    nombre: 'Coordinación de Adopciones',
-    correo: 'admin@vozanimal.pe',
-    passwordHash: bcrypt.hashSync('Admin123', 10),
-    rol: ROLES.ADMINISTRADOR,
-    dni: '40000001',
-    telefono: '912345678',
-    direccion: 'Albergue Voz Animal, Chilca',
-    fotoUrl: null,
-  },
-  {
-    id: 2,
-    nombre: 'Marisol Gonzales',
-    correo: 'marisol@gmail.com',
-    passwordHash: bcrypt.hashSync('Adopta123', 10),
-    rol: ROLES.ADOPTANTE,
-    dni: '70000002',
-    telefono: '956789123',
-    direccion: 'Jr. Las Flores 123, Los Olivos',
-    fotoUrl: null,
-  },
-  {
-    id: 3,
-    nombre: 'Luis Pérez',
-    correo: 'luis@correo.com',
-    passwordHash: bcrypt.hashSync('Adopta123', 10),
-    rol: ROLES.ADOPTANTE,
-    dni: '70000003',
-    telefono: '987654321',
-    direccion: 'Av. Los Olivos 456, San Martín de Porres',
-    fotoUrl: null,
-  },
-];
+export const listarUsuarios = ({ rol, activo } = {}) => {
+  let consulta = 'SELECT * FROM usuarios WHERE 1 = 1';
+  const valores = [];
+
+  if (rol) {
+    consulta += ' AND rol = ?';
+    valores.push(rol);
+  }
+  if (activo !== undefined) {
+    consulta += ' AND activo = ?';
+    valores.push(activo ? 1 : 0);
+  }
+
+  return bd.prepare(`${consulta} ORDER BY nombre`).all(...valores).map(aUsuario);
+};
+
+export const buscarUsuario = (id) =>
+  aUsuario(bd.prepare('SELECT * FROM usuarios WHERE id = ?').get(id));
+
+export const buscarUsuarioPorCorreo = (correo) =>
+  aUsuario(bd.prepare('SELECT * FROM usuarios WHERE correo = ?').get(correo));
+
+export const existeCorreo = (correo) =>
+  bd.prepare('SELECT id FROM usuarios WHERE correo = ?').get(correo) !== undefined;
+
+export const existeDni = (dni) =>
+  bd.prepare('SELECT id FROM usuarios WHERE dni = ?').get(dni) !== undefined;
+
+export const crearUsuario = ({ nombre, correo, passwordHash, rol, dni, telefono, direccion }) => {
+  const resultado = bd
+    .prepare(
+      `INSERT INTO usuarios (nombre, correo, passwordHash, rol, dni, telefono, direccion)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(nombre, correo, passwordHash, rol, dni, telefono, direccion);
+
+  return buscarUsuario(Number(resultado.lastInsertRowid));
+};
+
+export const actualizarPerfil = (id, { nombre, telefono, direccion }) => {
+  bd.prepare('UPDATE usuarios SET nombre = ?, telefono = ?, direccion = ? WHERE id = ?')
+    .run(nombre, telefono, direccion, id);
+  return buscarUsuario(id);
+};
+
+export const actualizarPassword = (id, passwordHash) => {
+  bd.prepare('UPDATE usuarios SET passwordHash = ? WHERE id = ?').run(passwordHash, id);
+};
+
+export const actualizarFotoUsuario = (id, fotoUrl) => {
+  bd.prepare('UPDATE usuarios SET fotoUrl = ? WHERE id = ?').run(fotoUrl, id);
+  return buscarUsuario(id);
+};
+
+// Desactivar un usuario le quita el acceso sin borrar su información; restaurarlo se lo devuelve
+export const actualizarEstadoUsuario = (id, activo) => {
+  bd.prepare('UPDATE usuarios SET activo = ? WHERE id = ?').run(activo ? 1 : 0, id);
+  return buscarUsuario(id);
+};
+
+export const actualizarRolUsuario = (id, rol) => {
+  bd.prepare('UPDATE usuarios SET rol = ? WHERE id = ?').run(rol, id);
+  return buscarUsuario(id);
+};
+
+export const contarUsuariosPorRol = (rol, activo = true) =>
+  bd.prepare('SELECT COUNT(*) AS total FROM usuarios WHERE rol = ? AND activo = ?')
+    .get(rol, activo ? 1 : 0).total;
+
+export const contarUsuariosInactivos = () =>
+  bd.prepare('SELECT COUNT(*) AS total FROM usuarios WHERE activo = 0').get().total;
 
 // Devuelve los datos del usuario sin el hash de la contraseña
 export const datosPublicos = (usuario) => ({
@@ -56,4 +91,5 @@ export const datosPublicos = (usuario) => ({
   telefono: usuario.telefono ?? '',
   direccion: usuario.direccion ?? '',
   fotoUrl: usuario.fotoUrl ?? null,
+  activo: usuario.activo,
 });

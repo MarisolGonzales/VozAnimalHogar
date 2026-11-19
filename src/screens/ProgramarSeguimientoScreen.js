@@ -7,7 +7,7 @@ import MensajeError from '../components/MensajeError';
 import Selector from '../components/Selector';
 import { COLORES } from '../constants/colores';
 import { TIPOS_SEGUIMIENTO } from '../constants/seguimientos';
-import { programarSeguimiento } from '../services/seguimientoService';
+import { programarSeguimiento, reprogramarSeguimiento } from '../services/seguimientoService';
 import { mensajeDeError } from '../api/cliente';
 import { fechaAHora, fechaAIso, fechaATexto, formatearHora } from '../utils/fechas';
 
@@ -24,10 +24,13 @@ const mananaALas10 = () => {
   return fecha;
 };
 
+// La misma pantalla sirve para programar uno nuevo y para reprogramar uno que ya existe
 export default function ProgramarSeguimientoScreen({ route, navigation }) {
-  const { animalId, nombre } = route.params;
-  const [fecha, setFecha] = useState(mananaALas10);
-  const [tipo, setTipo] = useState('visita');
+  const { animalId, nombre, seguimiento } = route.params;
+  const [fecha, setFecha] = useState(
+    seguimiento ? new Date(`${seguimiento.fecha}T${seguimiento.hora}`) : mananaALas10
+  );
+  const [tipo, setTipo] = useState(seguimiento?.tipo ?? 'visita');
   const [mensajeServidor, setMensajeServidor] = useState('');
   const [cargando, setCargando] = useState(false);
 
@@ -39,11 +42,16 @@ export default function ProgramarSeguimientoScreen({ route, navigation }) {
     }
 
     const hora = fechaAHora(fecha);
+    const datos = { fecha: fechaAIso(fecha), hora, tipo };
     setCargando(true);
     try {
-      await programarSeguimiento(animalId, { fecha: fechaAIso(fecha), hora, tipo });
+      if (seguimiento) {
+        await reprogramarSeguimiento(animalId, seguimiento.id, datos);
+      } else {
+        await programarSeguimiento(animalId, datos);
+      }
       Alert.alert(
-        'Seguimiento programado',
+        seguimiento ? 'Seguimiento reprogramado' : 'Seguimiento programado',
         `${nombre} tiene un seguimiento el ${fechaATexto(fecha)} a las ${formatearHora(hora)}.`,
         [{ text: 'Aceptar', onPress: () => navigation.goBack() }]
       );
@@ -57,7 +65,9 @@ export default function ProgramarSeguimientoScreen({ route, navigation }) {
   return (
     <ScrollView contentContainerStyle={styles.contenido}>
       <Text style={styles.instruccion}>
-        Elige la fecha, la hora y el tipo del próximo seguimiento de {nombre}.
+        {seguimiento
+          ? `Elige la nueva fecha, hora y tipo del seguimiento de ${nombre}.`
+          : `Elige la fecha, la hora y el tipo del próximo seguimiento de ${nombre}.`}
       </Text>
 
       <MensajeError mensaje={mensajeServidor} />
@@ -72,7 +82,11 @@ export default function ProgramarSeguimientoScreen({ route, navigation }) {
 
       <Selector etiqueta="Tipo" opciones={OPCIONES_TIPO} valor={tipo} onCambiar={setTipo} />
 
-      <BotonPrincipal titulo="Programar" onPress={guardar} cargando={cargando} />
+      <BotonPrincipal
+        titulo={seguimiento ? 'Guardar cambios' : 'Programar'}
+        onPress={guardar}
+        cargando={cargando}
+      />
     </ScrollView>
   );
 }

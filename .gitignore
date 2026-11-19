@@ -42,3 +42,7 @@ yarn-error.*
 
 # fotos subidas al backend
 backend/uploads/
+
+# base de datos del backend (se crea sola al iniciar el servidor)
+backend/*.db
+backend/*.db-journal
