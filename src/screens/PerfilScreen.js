@@ -106,12 +106,6 @@ export default function PerfilScreen({ navigation }) {
               valor={preferencias.recordatorios}
               onCambiar={(valor) => cambiarPreferencia('recordatorios', valor)}
             />
-            <FilaPreferencia
-              titulo="Ubicación por defecto"
-              descripcion="Adjuntar el GPS al registrar un seguimiento"
-              valor={preferencias.ubicacionPorDefecto}
-              onCambiar={(valor) => cambiarPreferencia('ubicacionPorDefecto', valor)}
-            />
           </View>
         )}
 

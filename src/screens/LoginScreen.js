@@ -65,12 +65,12 @@ export default function LoginScreen({ navigation }) {
 
   const cambiarCorreo = (texto) => {
     setCorreo(texto);
-    setErrores({ ...errores, correo: null });
+    setErrores((actuales) => ({ ...actuales, correo: null }));
   };
 
   const cambiarPassword = (texto) => {
     setPassword(texto);
-    setErrores({ ...errores, password: null });
+    setErrores((actuales) => ({ ...actuales, password: null }));
   };
 
   return (

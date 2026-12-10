@@ -2,13 +2,11 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, Vi
 import { Ionicons } from '@expo/vector-icons';
 import AvisoCaso from './AvisoCaso';
 import EtiquetaEstado from './EtiquetaEstado';
-import FilaDato from './FilaDato';
+import DatosAnimal from './DatosAnimal';
 import FotoAnimal from './FotoAnimal';
 import { COLORES } from '../constants/colores';
-import { ESPECIES, SEXOS } from '../constants/animales';
 import { ESTADOS_SEGUIMIENTO, TIPOS_SEGUIMIENTO } from '../constants/seguimientos';
 import { formatearFecha, formatearHora } from '../utils/fechas';
-import { textoEdad } from '../utils/animales';
 
 export default function TarjetaMascota({ animal, onCambiarFoto, subiendoFoto }) {
   const { width } = useWindowDimensions();
@@ -54,11 +52,7 @@ export default function TarjetaMascota({ animal, onCambiarFoto, subiendoFoto }) 
           </View>
         )}
 
-        <FilaDato icono="paw-outline" etiqueta="Especie y raza" valor={`${ESPECIES[animal.especie]} · ${animal.raza}`} />
-        <FilaDato icono="calendar-outline" etiqueta="Edad" valor={textoEdad(animal.edad)} />
-        <FilaDato icono="male-female-outline" etiqueta="Sexo" valor={SEXOS[animal.sexo]} />
-        <FilaDato icono="medkit-outline" etiqueta="Estado de salud" valor={animal.estadoSalud} />
-        <FilaDato icono="home-outline" etiqueta="Adoptado el" valor={formatearFecha(animal.fechaAdopcion)} />
+        <DatosAnimal animal={animal} />
       </View>
     </View>
   );

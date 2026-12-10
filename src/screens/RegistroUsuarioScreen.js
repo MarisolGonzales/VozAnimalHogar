@@ -30,7 +30,7 @@ export default function RegistroUsuarioScreen({ navigation }) {
   const [cargando, setCargando] = useState(false);
 
   const limpiarError = (campo) => {
-    setErrores({ ...errores, [campo]: null });
+    setErrores((actuales) => ({ ...actuales, [campo]: null }));
   };
 
   const validar = () => {

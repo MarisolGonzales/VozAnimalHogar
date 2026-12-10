@@ -1,5 +1,5 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Constants from 'expo-constants';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import BotonMenu from '../components/BotonMenu';
 import Saludo from '../components/Saludo';
@@ -8,9 +8,10 @@ import { useSesion } from '../context/SesionContext';
 
 export default function InicioAdministradorScreen({ navigation }) {
   const { usuario } = useSesion();
+  const { top } = useSafeAreaInsets();
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contenido}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.contenido, { paddingTop: top + 24 }]}>
       <Saludo usuario={usuario} onPressAvatar={() => navigation.navigate('Perfil')} />
 
       <Text style={styles.pregunta}>¿Qué quieres hacer hoy?</Text>
@@ -58,7 +59,6 @@ const styles = StyleSheet.create({
   },
   contenido: {
     padding: 24,
-    paddingTop: Constants.statusBarHeight + 24,
   },
   pregunta: {
     fontSize: 17,

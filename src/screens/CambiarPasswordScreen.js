@@ -18,7 +18,7 @@ export default function CambiarPasswordScreen({ navigation }) {
   const [cargando, setCargando] = useState(false);
 
   const limpiarError = (campo) => {
-    setErrores({ ...errores, [campo]: null });
+    setErrores((actuales) => ({ ...actuales, [campo]: null }));
   };
 
   const validar = () => {

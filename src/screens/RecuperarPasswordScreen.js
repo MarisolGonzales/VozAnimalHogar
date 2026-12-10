@@ -21,7 +21,7 @@ export default function RecuperarPasswordScreen({ navigation }) {
   const [cargando, setCargando] = useState(false);
 
   const limpiarError = (campo) => {
-    setErrores({ ...errores, [campo]: null });
+    setErrores((actuales) => ({ ...actuales, [campo]: null }));
   };
 
   const enviarCodigo = async () => {

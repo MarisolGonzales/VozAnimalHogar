@@ -11,13 +11,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import AvisoCaso from '../components/AvisoCaso';
+import BotonPdf from '../components/BotonPdf';
 import BotonPrincipal from '../components/BotonPrincipal';
+import DatosAnimal from '../components/DatosAnimal';
 import EtiquetaEstado from '../components/EtiquetaEstado';
 import FilaDato from '../components/FilaDato';
 import FotoAnimal from '../components/FotoAnimal';
 import MensajeError from '../components/MensajeError';
 import { COLORES } from '../constants/colores';
-import { ESPECIES, ESTADOS_CASO, SEXOS } from '../constants/animales';
+import { ESTADOS_CASO } from '../constants/animales';
 import { ESTADOS_SEGUIMIENTO, TIPOS_SEGUIMIENTO } from '../constants/seguimientos';
 import {
   cambiarEstadoCaso,
@@ -31,12 +33,14 @@ import {
   obtenerSeguimientos,
 } from '../services/seguimientoService';
 import { mensajeDeError } from '../api/cliente';
+import { useSesion } from '../context/SesionContext';
+import { htmlFicha, nombreArchivoFicha } from '../utils/fichaPdf';
 import { formatearFecha, formatearHora } from '../utils/fechas';
-import { textoEdad } from '../utils/animales';
 import { pedirFoto } from '../utils/fotos';
 
 export default function FichaAnimalScreen({ route, navigation }) {
   const { id } = route.params;
+  const { usuario } = useSesion();
   const [animal, setAnimal] = useState(null);
   const [seguimientos, setSeguimientos] = useState([]);
   const [error, setError] = useState('');
@@ -145,6 +149,33 @@ export default function FichaAnimalScreen({ route, navigation }) {
     );
   };
 
+  // Android muestra como máximo tres botones en un aviso
+  const abrirOpciones = (seguimiento) => {
+    const opciones = [];
+    if (!seguimiento.realizado) {
+      opciones.push({
+        text: 'Reprogramar',
+        onPress: () =>
+          navigation.navigate('ProgramarSeguimiento', {
+            animalId: id,
+            nombre: animal.nombre,
+            seguimiento,
+          }),
+      });
+    }
+    opciones.push({
+      text: 'Eliminar',
+      style: 'destructive',
+      onPress: () => confirmarEliminarSeguimiento(seguimiento),
+    });
+
+    Alert.alert(
+      `Seguimiento del ${formatearFecha(seguimiento.fecha)}`,
+      TIPOS_SEGUIMIENTO[seguimiento.tipo],
+      [...opciones, { text: 'Cancelar', style: 'cancel' }]
+    );
+  };
+
   if (error !== '') {
     return (
       <View style={styles.contenido}>
@@ -187,15 +218,7 @@ export default function FichaAnimalScreen({ route, navigation }) {
 
       <Text style={styles.tituloSeccion}>Datos del animal</Text>
       <View style={styles.tarjeta}>
-        <FilaDato icono="paw-outline" etiqueta="Especie y raza" valor={`${ESPECIES[animal.especie]} · ${animal.raza}`} />
-        <FilaDato icono="calendar-outline" etiqueta="Edad" valor={textoEdad(animal.edad)} />
-        <FilaDato icono="male-female-outline" etiqueta="Sexo" valor={SEXOS[animal.sexo]} />
-        <FilaDato icono="medkit-outline" etiqueta="Estado de salud" valor={animal.estadoSalud} />
-        <FilaDato
-          icono="home-outline"
-          etiqueta="Fecha de adopción"
-          valor={formatearFecha(animal.fechaAdopcion)}
-        />
+        <DatosAnimal animal={animal} />
       </View>
 
       <View style={styles.botonesFila}>
@@ -203,7 +226,7 @@ export default function FichaAnimalScreen({ route, navigation }) {
           <BotonPrincipal
             titulo="Editar datos"
             variante="contorno"
-            onPress={() => navigation.navigate('EditarAnimal', { animal })}
+            onPress={() => navigation.navigate('EditarAnimal', { id })}
           />
         </View>
         <View style={styles.mitad}>
@@ -229,55 +252,54 @@ export default function FichaAnimalScreen({ route, navigation }) {
         {seguimientos.length === 0 ? (
           <Text style={styles.vacio}>Aún no tiene seguimientos programados.</Text>
         ) : (
-          seguimientos.map((seguimiento) => (
-            <View key={seguimiento.id} style={styles.seguimiento}>
-              <View style={styles.seguimientoDatos}>
+          seguimientos.map((seguimiento, indice) => (
+            <View
+              key={seguimiento.id}
+              style={[styles.seguimiento, indice > 0 && styles.separador]}
+            >
+              <Pressable
+                onPress={() => marcar(seguimiento)}
+                hitSlop={10}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: seguimiento.realizado }}
+                accessibilityLabel="Marcar como realizado"
+              >
                 <Ionicons
-                  name={seguimiento.tipo === 'llamada' ? 'call-outline' : 'home-outline'}
-                  size={20}
-                  color={COLORES.textoSuave}
+                  name={seguimiento.realizado ? 'checkmark-circle' : 'ellipse-outline'}
+                  size={30}
+                  color={seguimiento.realizado ? COLORES.exito : COLORES.textoSuave}
                 />
-                <View style={styles.seguimientoTextos}>
-                  <Text style={styles.seguimientoFecha}>
-                    {formatearFecha(seguimiento.fecha)} · {formatearHora(seguimiento.hora)}
-                  </Text>
+              </Pressable>
+
+              <View style={styles.seguimientoTextos}>
+                <Text style={styles.seguimientoFecha}>
+                  {formatearFecha(seguimiento.fecha)} · {formatearHora(seguimiento.hora)}
+                </Text>
+                <View style={styles.seguimientoDetalle}>
+                  <Ionicons
+                    name={seguimiento.tipo === 'llamada' ? 'call-outline' : 'home-outline'}
+                    size={14}
+                    color={COLORES.textoSuave}
+                  />
                   <Text style={styles.seguimientoTipo}>{TIPOS_SEGUIMIENTO[seguimiento.tipo]}</Text>
+                  <EtiquetaEstado estado={seguimiento.estado} estados={ESTADOS_SEGUIMIENTO} />
                 </View>
-                <EtiquetaEstado estado={seguimiento.estado} estados={ESTADOS_SEGUIMIENTO} />
               </View>
 
-              <View style={styles.acciones}>
-                <Accion
-                  icono={seguimiento.realizado ? 'arrow-undo-outline' : 'checkmark-circle-outline'}
-                  texto={seguimiento.realizado ? 'Pendiente' : 'Realizado'}
-                  color={seguimiento.realizado ? COLORES.textoSuave : COLORES.exito}
-                  onPress={() => marcar(seguimiento)}
-                />
-                {!seguimiento.realizado && (
-                  <Accion
-                    icono="calendar-outline"
-                    texto="Reprogramar"
-                    color={COLORES.primario}
-                    onPress={() =>
-                      navigation.navigate('ProgramarSeguimiento', {
-                        animalId: id,
-                        nombre: animal.nombre,
-                        seguimiento,
-                      })
-                    }
-                  />
-                )}
-                <Accion
-                  icono="trash-outline"
-                  texto="Eliminar"
-                  color={COLORES.error}
-                  onPress={() => confirmarEliminarSeguimiento(seguimiento)}
-                />
-              </View>
+              <Pressable
+                onPress={() => abrirOpciones(seguimiento)}
+                hitSlop={10}
+                accessibilityLabel="Más opciones del seguimiento"
+              >
+                <Ionicons name="ellipsis-vertical" size={20} color={COLORES.textoSuave} />
+              </Pressable>
             </View>
           ))
         )}
       </View>
+      {seguimientos.length > 0 && (
+        <Text style={styles.ayuda}>Toca el círculo cuando el seguimiento se haya realizado.</Text>
+      )}
 
       {animal.estadoCaso === 'activo' && (
         <View style={styles.boton}>
@@ -291,22 +313,18 @@ export default function FichaAnimalScreen({ route, navigation }) {
       )}
 
       <View style={styles.boton}>
+        <BotonPdf
+          titulo="Descargar ficha en PDF"
+          variante="contorno"
+          crearHtml={() => htmlFicha(animal, seguimientos, usuario.nombre)}
+          nombreArchivo={nombreArchivoFicha(animal)}
+        />
+      </View>
+
+      <View style={styles.boton}>
         <BotonPrincipal titulo="Eliminar animal" variante="peligro" onPress={confirmarEliminar} />
       </View>
     </ScrollView>
-  );
-}
-
-// Botón pequeño de las acciones de un seguimiento
-function Accion({ icono, texto, color, onPress }) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.accion, pressed && { opacity: 0.7 }]}
-      onPress={onPress}
-    >
-      <Ionicons name={icono} size={18} color={color} />
-      <Text style={[styles.textoAccion, { color }]}>{texto}</Text>
-    </Pressable>
   );
 }
 
@@ -366,11 +384,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   seguimiento: {
-    paddingVertical: 10,
-  },
-  seguimientoDatos: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: 12,
+  },
+  separador: {
+    borderTopWidth: 1,
+    borderTopColor: COLORES.borde,
   },
   seguimientoTextos: {
     flex: 1,
@@ -378,32 +398,24 @@ const styles = StyleSheet.create({
   },
   seguimientoFecha: {
     fontSize: 16,
+    fontWeight: '600',
     color: COLORES.texto,
+  },
+  seguimientoDetalle: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
   },
   seguimientoTipo: {
     fontSize: 13,
     color: COLORES.textoSuave,
   },
-  acciones: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    gap: 8,
-    marginTop: 8,
-  },
-  accion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORES.borde,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  textoAccion: {
+  ayuda: {
     fontSize: 13,
-    fontWeight: '600',
+    color: COLORES.textoSuave,
+    marginTop: 8,
   },
   botonesFila: {
     flexDirection: 'row',

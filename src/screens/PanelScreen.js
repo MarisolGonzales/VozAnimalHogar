@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
+import BotonPdf from '../components/BotonPdf';
 import BotonPrincipal from '../components/BotonPrincipal';
 import MensajeError from '../components/MensajeError';
 import { COLORES } from '../constants/colores';
@@ -9,11 +10,14 @@ import { ESTADOS_CASO } from '../constants/animales';
 import { ESTADOS_SEGUIMIENTO } from '../constants/seguimientos';
 import { obtenerIndicadores } from '../services/panelService';
 import { mensajeDeError } from '../api/cliente';
+import { useSesion } from '../context/SesionContext';
+import { htmlReporte, nombreArchivoReporte } from '../utils/reportePdf';
 
 export default function PanelScreen({ navigation }) {
   const [indicadores, setIndicadores] = useState(null);
   const [actualizando, setActualizando] = useState(false);
   const [error, setError] = useState('');
+  const { usuario } = useSesion();
 
   const cargarIndicadores = useCallback(async () => {
     try {
@@ -131,10 +135,17 @@ export default function PanelScreen({ navigation }) {
       </View>
 
       <View style={styles.boton}>
+        <BotonPdf
+          titulo="Descargar reporte en PDF"
+          crearHtml={() => htmlReporte(indicadores, usuario.nombre)}
+          nombreArchivo={nombreArchivoReporte()}
+        />
+      </View>
+      <View style={styles.botonSecundario}>
         <BotonPrincipal
           titulo="Ver animales adoptados"
           variante="contorno"
-          onPress={() => navigation.navigate('Animales')}
+          onPress={() => navigation.navigate('Principal', { screen: 'Animales' })}
         />
       </View>
     </ScrollView>
@@ -220,5 +231,8 @@ const styles = StyleSheet.create({
   },
   boton: {
     marginTop: 28,
+  },
+  botonSecundario: {
+    marginTop: 12,
   },
 });

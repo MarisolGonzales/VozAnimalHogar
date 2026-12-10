@@ -1,4 +1,5 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { COLORES } from '../constants/colores';
 import { SERVIDOR_URL } from '../config';
 

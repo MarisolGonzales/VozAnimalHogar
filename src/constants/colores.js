@@ -11,5 +11,9 @@ export const COLORES = {
   errorFondo: '#FDECEA',
   exito: '#1E6B3A',
   exitoFondo: '#E3F4E8',
+  aviso: '#7A5300',
+  avisoFondo: '#FFF4D6',
+  neutro: '#5B5550',
+  neutroFondo: '#ECEAE8',
   blanco: '#FFFFFF',
 };

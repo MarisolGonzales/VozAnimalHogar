@@ -4,7 +4,6 @@ const CLAVE_PREFERENCIAS = 'preferencias';
 
 const PREFERENCIAS_INICIALES = {
   recordatorios: true,
-  ubicacionPorDefecto: false,
 };
 
 // Las preferencias se guardan solo en este celular

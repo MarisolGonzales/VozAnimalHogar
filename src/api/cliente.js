@@ -1,9 +1,9 @@
-import axios from 'axios';
+import { create } from 'axios';
 import { API_URL } from '../config';
 import { obtenerSesion } from '../services/sesionService';
 
 
-const cliente = axios.create({
+const cliente = create({
   baseURL: API_URL,
   timeout: 10000,
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text } from 'react-native';
-import Constants from 'expo-constants';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import MensajeError from '../components/MensajeError';
 import Saludo from '../components/Saludo';
@@ -14,6 +14,7 @@ import { pedirFoto } from '../utils/fotos';
 // El adoptante solo ve los animales que adoptó (el servidor ya filtra la lista)
 export default function InicioAdoptanteScreen({ navigation }) {
   const { usuario } = useSesion();
+  const { top } = useSafeAreaInsets();
   const [mascotas, setMascotas] = useState(null);
   const [error, setError] = useState('');
   const [subiendoId, setSubiendoId] = useState(null);
@@ -46,7 +47,7 @@ export default function InicioAdoptanteScreen({ navigation }) {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contenido}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.contenido, { paddingTop: top + 24 }]}>
       <Saludo usuario={usuario} onPressAvatar={() => navigation.navigate('Perfil')} />
 
       <Text style={styles.titulo}>{mascotas?.length > 1 ? 'Tus mascotas' : 'Tu mascota'}</Text>
@@ -83,7 +84,6 @@ const styles = StyleSheet.create({
   },
   contenido: {
     padding: 24,
-    paddingTop: Constants.statusBarHeight + 24,
   },
   titulo: {
     fontSize: 18,

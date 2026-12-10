@@ -1,3 +1,5 @@
+import { COLORES } from './colores';
+
 // Deben coincidir con los valores del backend (backend/src/datos/seguimientos.js)
 export const TIPOS_SEGUIMIENTO = {
   visita: 'Visita domiciliaria',
@@ -5,7 +7,7 @@ export const TIPOS_SEGUIMIENTO = {
 };
 
 export const ESTADOS_SEGUIMIENTO = {
-  pendiente: { nombre: 'Pendiente', fondo: '#FFF4D6', texto: '#7A5300' },
-  vencido: { nombre: 'Vencido', fondo: '#FDECEA', texto: '#B3261E' },
-  realizado: { nombre: 'Realizado', fondo: '#E3F4E8', texto: '#1E6B3A' },
+  pendiente: { nombre: 'Pendiente', fondo: COLORES.avisoFondo, texto: COLORES.aviso },
+  vencido: { nombre: 'Vencido', fondo: COLORES.errorFondo, texto: COLORES.error },
+  realizado: { nombre: 'Realizado', fondo: COLORES.exitoFondo, texto: COLORES.exito },
 };

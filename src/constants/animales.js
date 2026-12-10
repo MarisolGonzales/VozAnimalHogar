@@ -1,3 +1,5 @@
+import { COLORES } from './colores';
+
 // Deben coincidir con los valores del backend (backend/src/datos/animales.js)
 export const ESPECIES = {
   perro: 'Perro',
@@ -10,7 +12,7 @@ export const SEXOS = {
 };
 
 export const ESTADOS_CASO = {
-  activo: { nombre: 'Activo', fondo: '#E3F4E8', texto: '#1E6B3A' },
-  cerrado: { nombre: 'Seguimiento finalizado', fondo: '#ECEAE8', texto: '#5B5550' },
-  devolucion: { nombre: 'En devolución', fondo: '#FDECEA', texto: '#B3261E' },
+  activo: { nombre: 'Activo', fondo: COLORES.exitoFondo, texto: COLORES.exito },
+  cerrado: { nombre: 'Seguimiento finalizado', fondo: COLORES.neutroFondo, texto: COLORES.neutro },
+  devolucion: { nombre: 'En devolución', fondo: COLORES.errorFondo, texto: COLORES.error },
 };
