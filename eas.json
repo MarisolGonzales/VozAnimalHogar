@@ -1,0 +1,10 @@
+{
+  "cli": { "version": ">= 28.2.0", "appVersionSource": "remote" },
+  "build": {
+    "apk": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_SERVIDOR_URL": "https://vozanimalhogar.onrender.com" }
+    }
+  }
+}
